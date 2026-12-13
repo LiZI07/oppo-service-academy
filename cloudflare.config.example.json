@@ -13,9 +13,9 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "AUTH_PROVIDER": "cloudflare-access",
-    "ACCESS_TEAM_DOMAIN": "https://REPLACE_WITH_TEAM.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_APPLICATION_AUD"
+    "AUTH_PROVIDER": "password",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
   },
   "d1_databases": [{
     "binding": "DB",
