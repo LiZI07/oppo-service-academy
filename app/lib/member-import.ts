@@ -1,8 +1,9 @@
 import {db,fail,now} from './server';
 import {roles,roleStages} from './policy.mjs';
-import {passwordHash,validPassword} from './password-auth';
 import {normalizeRole} from './excel-import';
 import {storesForSupervisor} from './store-directory';
+
+const validPw=(v:string)=>Array.from(v).length>=8&&v.length<=128;
 
 function defaultRightsFor(role:string,name:string,store:string){
  const stages=roleStages[role];
@@ -28,16 +29,18 @@ export async function importMembers(actor:any,list:any){
  const existing=(await db().prepare('SELECT id,email,role,active FROM members').all()).results as any[];
  const seen=new Set<string>();
  const clean:any[]=[];
+ let hashFn:((p:string)=>Promise<string>)|null=null;
  for(let i=0;i<list.length;i++){
   const r=list[i];
   if(!r||typeof r!=='object'||Array.isArray(r))fail('IMPORT_INVALID_ROW_'+(i+2));
   const email=String(r.email||'').trim().toLowerCase(),name=String(r.name||'').trim(),rawRole=String(r.role||'').trim(),role=roles.includes(rawRole)?rawRole:normalizeRole(rawRole),store=String(r.store||'').trim(),hire=String(r.hire||'').trim(),trainerEmail=String(r.trainer_email||'').trim().toLowerCase(),rawPassword=r.password===undefined||r.password===null?'':String(r.password);
   if(!name||name.length>100||email.length>150||!/^\S+@\S+\.\S+$/.test(email)||!roles.includes(role)||store.length>100||!/^$|^\d{4}-\d{2}-\d{2}$/.test(hire)||hire&&!Number.isFinite(Date.parse(hire)))fail('IMPORT_INVALID_ROW_'+(i+2));
-  if(rawPassword&&!validPassword(rawPassword))fail('IMPORT_PASSWORD_ROW_'+(i+2));
+  if(rawPassword&&!validPw(rawPassword))fail('IMPORT_PASSWORD_ROW_'+(i+2));
   if(seen.has(email)||existing.some(m=>m.email.toLowerCase()===email))fail('IMPORT_EMAIL_EXISTS_ROW_'+(i+2));
   seen.add(email);
   if(trainerEmail&&role!=='trainee')fail('IMPORT_TRAINER_ROW_'+(i+2));
-  const hash=rawPassword?await passwordHash(rawPassword):null;
+  if(rawPassword&&!hashFn)hashFn=(await import('./password-auth')).passwordHash;
+  const hash=rawPassword&&hashFn?await hashFn(rawPassword):null;
   clean.push({id:crypto.randomUUID(),name,email,role,store,hire,trainerEmail,trainer:null as string|null,hash});
  }
  for(let i=0;i<clean.length;i++){const r=clean[i];if(r.trainerEmail){const trainer=[...existing,...clean].find(m=>m.email===r.trainerEmail&&m.role==='trainer'&&m.active!==0);if(!trainer)fail('IMPORT_TRAINER_ROW_'+(i+2));r.trainer=trainer.id}}
