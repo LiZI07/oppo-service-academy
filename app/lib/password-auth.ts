@@ -1,5 +1,5 @@
 import {scrypt, randomBytes, createHash, timingSafeEqual} from 'node:crypto';
-import {normalizeAccountId} from './account-id';
+import {isValidAccountId,normalizeAccountId} from './account-id';
 export const SESSION_COOKIE='__Host-academy_session';
 const seconds=()=>Math.floor(Date.now()/1000);
 export const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
@@ -44,8 +44,8 @@ export async function passwordEndpoint(request:Request,env:Cloudflare.Env){
   await db.prepare('INSERT INTO events(id,actor,subject,action,data,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),r.member_id,r.member_id,'password_reset','{}',at).run();return reply({ok:true});
  }
  if(path!=='/api/auth/login')return reply({error:'NOT_FOUND'},404);
-const email=normalizeAccountId(body?.email);
- if(email.length>150||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof b.password!=='string'||b.password.length>128)return reply({error:'INVALID_CREDENTIALS'},401);
+const email=normalizeAccountId(b?.email);
+ if(email.length>150||!isValidAccountId(email)||typeof b.password!=='string'||b.password.length>128)return reply({error:'INVALID_CREDENTIALS'},401);
  if(!await authLimit(db,'email:'+digest(email),8))return reply({error:'TOO_MANY_ATTEMPTS'},429,{'Retry-After':'900'});
  const m:any=await db.prepare('SELECT m.*,c.password_hash,c.version FROM members m LEFT JOIN academy_credentials c ON c.member_id=m.id WHERE m.email=?').bind(email).first();
  // Equal work for unregistered, disabled and existing emails; never reveal which accounts exist.
