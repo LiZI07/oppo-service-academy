@@ -1,0 +1,113 @@
+'use client';
+import React,{useState} from 'react';
+import {parseMembersCSV,importHeaders} from './lib/csv';
+import {parseMembersExcel,downloadExcelTemplate} from './lib/excel-import';
+import {downloadCSV} from './team-view';
+import {roleNames,roles} from './lib/policy.mjs';
+
+const roleLabels=(role:string,lang:number)=>{
+ const custom:Record<string,string[]>={
+  trainee:['Kĩ thuật viên mới','新入职技术员','New Technician'],
+  leader:['Leader','Leader','Leader'],
+  regional_supervisor:['Supervisor','Supervisor','Supervisor'],
+  vpc:['VPC','VPC','VPC'],
+  admin:['ADMIN','ADMIN','ADMIN'],
+ };
+ return custom[role]?.[lang]||roleNames[role]?.[lang]||role;
+};
+
+const rolePermissionSummary=(role:string,lang:number)=>{
+ const t=(v:string,c:string,e:string)=>[v,c,e][lang];
+ return ({
+  trainee:t('Học tập, nhật ký, làm bài kiểm tra','学习、日志、测试','Learning, journal, quizzes'),
+  leader:t('Theo dõi nhóm + chấm 8 mốc đánh giá','跟踪小组 + 评分8节点','Team tracking + 8 stages'),
+  regional_supervisor:t('Giám sát khu vực + chấm Tháng 1, KPI 30/45','区域监督 + 第1月/KPI 30/45','Regional oversight + M1/KPI 30/45'),
+  vpc:t('Toàn hệ thống + tạo khóa học + chấm 8 mốc','全系统 + 创建课程 + 评分8节点','System-wide + courses + 8 stages'),
+  admin:t('Toàn quyền quản trị hệ thống','唯一系统管理权限','Exclusive system admin'),
+ } as Record<string,string>)[role]||'';
+};
+
+export function AccountImport({lang,mutate,busy}:any){
+ const t=(v:string,c:string,e:string)=>[v,c,e][lang];
+ const [entries,setEntries]=useState<any[]>([]),[error,setError]=useState(''),[confirmed,setConfirmed]=useState(false),[created,setCreated]=useState<any[]>([]),[source,setSource]=useState(''),[links,setLinks]=useState<any[]>([]),[current,setCurrent]=useState(''),[working,setWorking]=useState(false),[expires,setExpires]=useState(0);
+
+ function parseCsv(text:string){setError('');setCreated([]);setLinks([]);setEntries([]);setConfirmed(false);try{setEntries(parseMembersCSV(text))}catch(e:any){setError(e.message)}}
+
+ async function read(f?:File){
+  if(!f)return;
+  setError('');setCreated([]);setLinks([]);setEntries([]);setConfirmed(false);
+  const lower=f.name.toLowerCase();
+  if(lower.endsWith('.xlsx')){
+   if(f.size>2_000_000){setError('EXCEL_TOO_LARGE');return}
+   try{setEntries(await parseMembersExcel(await f.arrayBuffer()))}catch(e:any){setError(e.message)}
+   return;
+  }
+  if(f.size>100_000){setError('CSV_TOO_LARGE');return}
+  const text=await f.text();setSource(text);parseCsv(text);
+ }
+
+ function testBatch(){const batch=crypto.randomUUID().slice(0,8),trainer=`test.trainer.${batch}@academy.example.test`;const rows=roles.map((role:string)=>({name:`TEST ${role} ${batch}`,email:`test.${role}.${batch}@academy.example.test`,role,store:'TEST-'+batch,trainer_email:role==='trainee'?trainer:'',hire:new Date(Date.now()+7*3600000).toISOString().slice(0,10)}));setEntries(rows);setCreated([]);setLinks([]);setError('');setConfirmed(false);setSource('')}
+
+ async function create(){setError('');const r=await mutate('memberImport',{data:{members:entries}});if(r?.error){setError(r.error);return}if(!r||!Array.isArray(r.members)){setError('IMPORT_FAILED');return}setCreated(r.members);setEntries([]);setConfirmed(false)}
+
+ async function makeLinks(e:React.FormEvent){e.preventDefault();setWorking(true);setError('');setLinks([]);try{const r=await fetch('/api/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resetLinks',memberIds:created.map(m=>m.id),currentPassword:current})});const d:any=await r.json();if(!r.ok)throw Error(d.error);setLinks(d.links);setExpires(d.expires);setCurrent('')}catch(e:any){setError(e.message)}finally{setWorking(false)}}
+
+ function errorText(code:string){
+  const row=code.split('_').at(-1);
+  if(code.startsWith('IMPORT_EMAIL_EXISTS_ROW_'))return t(`Tài khoản (email) trùng hoặc đã tồn tại ở dòng ${row}.`,`第${row}行邮箱重复或已存在。`,`Duplicate or existing email on row ${row}.`);
+  if(code.startsWith('IMPORT_PASSWORD_ROW_'))return t(`Mật khẩu ở dòng ${row} cần tối thiểu 8 ký tự (tối đa 128 ký tự).`,`第${row}行密码至少8个字符。`,`Password on row ${row} must be 8–128 characters.`);
+  if(code.startsWith('IMPORT_ROLE_ROW_'))return t(`Chức vụ ở dòng ${row} chưa hợp lệ. Dùng: Kĩ thuật viên mới, Leader, Supervisor, VPC, ADMIN.`,`第${row}行岗位无效。`,`Invalid role on row ${row}.`);
+  if(code.startsWith('IMPORT_TRAINER_ROW_'))return t(`Trainer ở dòng ${row} phải là tài khoản Trainer đang hoạt động.`,`第${row}行导师必须为启用的Trainer。`,`The trainer on row ${row} must be an active Trainer.`);
+  if(code.startsWith('IMPORT_INVALID_ROW_'))return t(`Thông tin dòng ${row} chưa hợp lệ. Kiểm tra Tên, Tài khoản (Email / SĐT / Mã NV), Mật khẩu và Chức vụ.`,`第${row}行资料无效，请检查姓名、邮箱、密码和岗位。`,`Invalid row ${row}. Check name, email, password, and role.`);
+  return ({
+   CURRENT_PASSWORD_REQUIRED:t('Mật khẩu Admin hiện tại chưa đúng.','当前Admin密码不正确。','Current Admin password is incorrect.'),
+   EXCEL_HEADERS:t('File Excel cần đủ 4 cột: Tên, Tài khoản, Mật khẩu, Chức vụ.','Excel需要4个必填列：姓名、账号、密码、岗位。','Excel file must include: Name, Account (email), Password, Role.'),
+   EXCEL_EMPTY:t('File Excel chưa có dòng tài khoản nào.','Excel文件中尚无账号数据。','No account rows found in Excel file.'),
+   EXCEL_INVALID:t('Không đọc được file Excel. Vui lòng lưu định dạng .xlsx chuẩn.','无法读取Excel，请保存为标准.xlsx格式。','Could not read Excel file. Save as standard .xlsx.'),
+   EXCEL_TOO_LARGE:t('File Excel vượt quá 2 MB.','Excel文件超过2 MB。','Excel file exceeds 2 MB.'),
+   CSV_HEADERS:t('Giữ nguyên 6 tiêu đề cột trong mẫu CSV.','请保留模板中的6个列标题。','Keep the six column headers from the CSV template.'),
+   CSV_EMPTY:t('Chưa có dòng tài khoản nào trong file.','文件中尚无账号。','No account rows found.'),
+   CSV_TOO_LARGE:t('File vượt quá 100 KB.','文件超过100 KB。','File exceeds 100 KB.'),
+   IMPORT_LIMIT:t('Nhập từ 1 đến 50 tài khoản mỗi lần.','每次导入1至50个账号。','Import 1–50 accounts at a time.'),
+   TOO_MANY_ATTEMPTS:t('Thử quá nhiều lần. Đợi 15 phút rồi thử lại.','尝试过多，请15分钟后重试。','Too many attempts. Try again in 15 minutes.'),
+   INVALID_MEMBERS:t('Danh sách có tài khoản đã khóa hoặc không còn tồn tại.','列表包含已停用或不存在的账号。','An account is disabled or no longer exists.'),
+  } as Record<string,string>)[code]||t('Chưa xử lý được. Kiểm tra dữ liệu và thử lại.','暂时无法处理，请检查资料后重试。','Could not complete the action. Check your data and try again.');
+ }
+
+ const createdWithoutPassword=created.filter(m=>!m.hasPassword);
+
+ return <section className="card account-import">
+  <h3>{t('Tạo tài khoản hàng loạt bằng Excel','通过Excel批量创建账号','Bulk create accounts via Excel')}</h3>
+  <p className="muted">{t('Chỉ ADMIN có quyền tạo tài khoản hàng loạt. Tải file Excel (.xlsx) gồm 4 cột bắt buộc: Tên, Tài khoản (Email / SĐT / Mã NV), Mật khẩu (≥ 8 ký tự), Chức vụ. Hệ thống tự động băm mật khẩu và cấp quyền tương ứng theo từng chức vụ (tối đa 50 tài khoản/lần).','仅ADMIN可批量创建账号。上传含4列（姓名、账号邮箱、密码≥8位、岗位）的Excel(.xlsx)，系统将自动加密密码并按岗位授权（每次最多50个）。','ADMIN only. Upload an Excel (.xlsx) file with Name, Account (email), Password (≥ 8 chars), and Role. Passwords are hashed and default role permissions are granted automatically (up to 50 accounts per batch).')}</p>
+  <div className="actions">
+   <button className="secondary small" disabled={busy||working} onClick={()=>downloadExcelTemplate()}>{t('Tải mẫu Excel (.xlsx)','下载Excel模板(.xlsx)','Download Excel template (.xlsx)')} ↓</button>
+   <button className="secondary small" disabled={busy||working} onClick={()=>downloadCSV('OPPO_account_template.csv',[importHeaders,['Nguyễn Văn A','trainee@company.example','trainee','SC HCM','','2026-11-03']])}>{t('Tải mẫu CSV','下载CSV模板','Download CSV')} ↓</button>
+   <button className="secondary small" disabled={busy||working} onClick={testBatch}>{t('Chuẩn bị 7 tài khoản thử','准备7个测试账号','Prepare 7 test accounts')}</button>
+  </div>
+  <label className="field"><span>{t('Chọn file Excel (.xlsx) hoặc CSV đã điền','选择已填写的Excel(.xlsx)或CSV文件','Select completed Excel (.xlsx) or CSV')}</span><input disabled={busy||working} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={e=>read(e.target.files?.[0])}/></label>
+  <details style={{marginTop:12}}><summary>{t('Danh sách 5 chức vụ & quyền tự động cấp','5类岗位及自动授权说明','5 Roles & auto-granted permissions')}</summary>
+   <div className="role-code-list">
+    {(['trainee','leader','regional_supervisor','vpc','admin']).map(code=><span key={code}><strong>{roleLabels(code,lang)}</strong> — {rolePermissionSummary(code,lang)}</span>)}
+   </div>
+  </details>
+  <details style={{marginTop:12}}><summary>{t('Hoặc dán nội dung CSV','或粘贴CSV内容','Or paste CSV text')}</summary><label className="field"><span>{t('Nội dung gồm dòng tiêu đề','内容包含标题行','Include the header row')}</span><textarea className="fieldinput" rows={5} maxLength={100000} value={source} onChange={e=>setSource(e.target.value)} placeholder={importHeaders.join(',')}/></label><button className="secondary small" disabled={busy||working} onClick={()=>parseCsv(source)}>{t('Đọc danh sách','读取列表','Read list')}</button></details>
+  {error&&<p className="error" role="alert">{errorText(error)} <span className="meta">({error})</span></p>}
+  {entries.length>0&&<>
+   <h3>{t(`Kiểm tra ${entries.length} tài khoản sẽ tạo`,`核对${entries.length}个待创建账号`,`Review ${entries.length} accounts`)}</h3>
+   <div className="tablewrap"><table><thead><tr>{[t('Tên','姓名','Name'),t('Tài khoản','账号','Account'),t('Mật khẩu','密码','Password'),t('Chức vụ','岗位','Role'),t('Quyền tự động cấp','自动授予权限','Auto Permissions')].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{entries.map((r,i)=><tr key={i}><td>{r.name}</td><td>{r.email}</td><td>{r.password?'••••••••':t('(Cấp link sau)','（稍后发链接）','(Setup link)')}</td><td>{roleLabels(r.role,lang)}</td><td>{rolePermissionSummary(r.role,lang)}</td></tr>)}</tbody></table></div>
+   <label className="confirm-row"><input disabled={busy||working} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t('Đã kiểm tra tên, tài khoản, mật khẩu và chức vụ của từng người (đặc biệt các tài khoản có quyền ADMIN).','已核对每个账号的姓名、邮箱、密码和岗位（尤其是ADMIN权限）。','I reviewed every name, account, password, and role (including any ADMIN accounts).')}</label>
+   <button disabled={busy||working||!confirmed} onClick={create}>{busy?t('Đang tạo…','正在创建…','Creating…'):t(`Tạo ${entries.length} tài khoản`,`创建${entries.length}个账号`,`Create ${entries.length} accounts`)}</button>
+  </>}
+  {created.length>0&&<div className="account-guide" style={{marginTop:20}}>
+   <h3>{t(`Đã tạo ${created.length} tài khoản thành công`,`已成功创建${created.length}个账号`,`Created ${created.length} accounts`)}</h3>
+   {createdWithoutPassword.length===0
+    ?<p className="success" role="status">{t('Tất cả tài khoản đã được lưu mật khẩu (băm scrypt) và cấp quyền mặc định theo chức vụ — người dùng có thể đăng nhập ngay tại /login.','所有账号均已保存加密密码并按岗位完成自动授权，现在即可在 /login 登录。','All accounts have hashed passwords and default role permissions — users can sign in immediately at /login.')}</p>
+    :<>
+     <p>{t('Các tài khoản nhập từ CSV chưa có mật khẩu — bạn có thể cấp liên kết đặt mật khẩu bên dưới.','通过CSV导入的账号尚未设置密码，可在下方生成密码设置链接。','Accounts imported without a password can receive setup links below.')}</p>
+     <form onSubmit={makeLinks}><label className="field"><span>{t('Mật khẩu hiện tại của Admin','Admin当前密码','Current Admin password')}</span><input className="fieldinput" type="password" required autoComplete="current-password" maxLength={128} value={current} onChange={e=>setCurrent(e.target.value)}/></label><button disabled={busy||working}>{working?t('Đang tạo liên kết…','正在生成链接…','Generating links…'):t('Cấp liên kết đặt mật khẩu cho danh sách','为列表生成密码链接','Generate setup links for this list')}</button></form>
+     {links.length>0&&<><p className="success" role="status">{t(`Đã cấp ${links.length} liên kết dùng một lần.`,`已生成${links.length}个一次性链接。`,`Generated ${links.length} one-use links.`)} {t('Hết hạn:','到期：','Expires:')} {new Date(expires*1000).toLocaleString(['vi-VN','zh-CN','en-GB'][lang],{timeZone:'Asia/Ho_Chi_Minh'})}</p><button className="secondary" onClick={()=>downloadCSV('OPPO_password_setup_links.csv',[['name','email','role','password_setup_url','expires_at'],...links.map(m=>[m.name,m.email,m.role,m.url,new Date(expires*1000).toISOString()])])}>{t('Tải danh sách liên kết CSV','下载链接CSV','Download setup links CSV')} ↓</button></>}
+    </>
+   }
+  </div>}
+ </section>;
+}
