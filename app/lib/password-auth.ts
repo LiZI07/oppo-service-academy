@@ -1,5 +1,5 @@
 import {scrypt, randomBytes, createHash, timingSafeEqual} from 'node:crypto';
-
+import {normalizeAccountId} from './account-id';
 export const SESSION_COOKIE='__Host-academy_session';
 const seconds=()=>Math.floor(Date.now()/1000);
 export const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
