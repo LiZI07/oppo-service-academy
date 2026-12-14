@@ -1,3 +1,4 @@
+import { isValidAccountId, normalizeAccountId } from './account-id';
 // Zero-dependency Excel (.xlsx) template builder & parser for bulk account import.
 // Works in browser (DecompressionStream + DOMParser) and Node 22+ tests.
 
@@ -229,7 +230,7 @@ export async function parseMembersExcel(buffer: ArrayBuffer): Promise<ImportedAc
     if (!normalizedRole) {
       throw Error('IMPORT_ROLE_ROW_' + rowNum);
     }
-    rec.email = rec.email.toLowerCase();
+    rec.email = normalizeAccountId(rec.email);
     rec.role = normalizedRole;
     return rec;
   });
@@ -325,8 +326,8 @@ function makeZip(entries: Array<{ name: string; data: Uint8Array }>): Uint8Array
 export function buildExcelTemplateBytes(): Uint8Array {
   const rows = [
     ['Tên', 'Tài khoản', 'Mật khẩu', 'Chức vụ', 'Cửa hàng'],
-    ['Nguyễn Văn A', 'ktv1@oppo.com', 'Oppo@2026', 'Kĩ thuật viên mới', 'HCM-01'],
-    ['Trần Văn B', 'leader1@oppo.com', 'Oppo@2026', 'Leader', 'HCM-01'],
+    ['Nguyễn Văn A', '0901234567', 'Oppo@2026', 'Kĩ thuật viên mới', 'OPPO Experience & Service Store Cần Thơ'],
+    ['Trần Văn B', 'NV002', 'Oppo@2026', 'Leader', 'OPPO Experience & Service Store Cần Thơ'],
     ['Lê Thị C', 'supervisor1@oppo.com', 'Oppo@2026', 'Supervisor', 'HCM-01'],
     ['Phạm Văn D', 'vpc1@oppo.com', 'Oppo@2026', 'VPC', 'HQ'],
     ['Hoàng Admin', 'admin2@oppo.com', 'Admin@2026', 'ADMIN', 'Admin'],
