@@ -220,8 +220,8 @@ export async function parseMembersExcel(buffer: ArrayBuffer): Promise<ImportedAc
     colMap.forEach((field, idx) => {
       rec[field] = String(r[idx] || '').trim();
     });
-    if (!rec.name || !rec.email || !/^\S+@\S+\.\S+$/.test(rec.email)) {
-      throw Error('IMPORT_INVALID_ROW_' + rowNum);
+if (!rec.name || !isValidAccountId(rec.email)) {
+  throw Error('IMPORT_INVALID_ROW_' + rowNum);
     }
     if (Array.from(rec.password).length < 8 || rec.password.length > 128) {
       throw Error('IMPORT_PASSWORD_ROW_' + rowNum);
