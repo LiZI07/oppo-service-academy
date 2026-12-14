@@ -58,7 +58,7 @@ export function AccountImport({lang,mutate,busy}:any){
   if(code.startsWith('IMPORT_PASSWORD_ROW_'))return t(`Mật khẩu ở dòng ${row} cần tối thiểu 8 ký tự (tối đa 128 ký tự).`,`第${row}行密码至少8个字符。`,`Password on row ${row} must be 8–128 characters.`);
   if(code.startsWith('IMPORT_ROLE_ROW_'))return t(`Chức vụ ở dòng ${row} chưa hợp lệ. Dùng: Kĩ thuật viên mới, Leader, Supervisor, VPC, ADMIN.`,`第${row}行岗位无效。`,`Invalid role on row ${row}.`);
   if(code.startsWith('IMPORT_TRAINER_ROW_'))return t(`Trainer ở dòng ${row} phải là tài khoản Trainer đang hoạt động.`,`第${row}行导师必须为启用的Trainer。`,`The trainer on row ${row} must be an active Trainer.`);
-  if(code.startsWith('IMPORT_INVALID_ROW_'))return t(`Thông tin dòng ${row} chưa hợp lệ. Kiểm tra Tên, Tài khoản (email), Mật khẩu và Chức vụ.`,`第${row}行资料无效，请检查姓名、邮箱、密码和岗位。`,`Invalid row ${row}. Check name, email, password, and role.`);
+  if(code.startsWith('IMPORT_INVALID_ROW_'))return t(`Thông tin dòng ${row} chưa hợp lệ. Kiểm tra Tên, Tài khoản (Email / SĐT / Mã NV), Mật khẩu và Chức vụ.`,`第${row}行资料无效，请检查姓名、邮箱、密码和岗位。`,`Invalid row ${row}. Check name, email, password, and role.`);
   return ({
    CURRENT_PASSWORD_REQUIRED:t('Mật khẩu Admin hiện tại chưa đúng.','当前Admin密码不正确。','Current Admin password is incorrect.'),
    EXCEL_HEADERS:t('File Excel cần đủ 4 cột: Tên, Tài khoản, Mật khẩu, Chức vụ.','Excel需要4个必填列：姓名、账号、密码、岗位。','Excel file must include: Name, Account (email), Password, Role.'),
@@ -78,7 +78,7 @@ export function AccountImport({lang,mutate,busy}:any){
 
  return <section className="card account-import">
   <h3>{t('Tạo tài khoản hàng loạt bằng Excel','通过Excel批量创建账号','Bulk create accounts via Excel')}</h3>
-  <p className="muted">{t('Chỉ ADMIN có quyền tạo tài khoản hàng loạt. Tải file Excel (.xlsx) gồm 4 cột bắt buộc: Tên, Tài khoản (email), Mật khẩu (≥ 8 ký tự), Chức vụ. Hệ thống tự động băm mật khẩu và cấp quyền tương ứng theo từng chức vụ (tối đa 50 tài khoản/lần).','仅ADMIN可批量创建账号。上传含4列（姓名、账号邮箱、密码≥8位、岗位）的Excel(.xlsx)，系统将自动加密密码并按岗位授权（每次最多50个）。','ADMIN only. Upload an Excel (.xlsx) file with Name, Account (email), Password (≥ 8 chars), and Role. Passwords are hashed and default role permissions are granted automatically (up to 50 accounts per batch).')}</p>
+  <p className="muted">{t('Chỉ ADMIN có quyền tạo tài khoản hàng loạt. Tải file Excel (.xlsx) gồm 4 cột bắt buộc: Tên, Tài khoản (Email / SĐT / Mã NV), Mật khẩu (≥ 8 ký tự), Chức vụ. Hệ thống tự động băm mật khẩu và cấp quyền tương ứng theo từng chức vụ (tối đa 50 tài khoản/lần).','仅ADMIN可批量创建账号。上传含4列（姓名、账号邮箱、密码≥8位、岗位）的Excel(.xlsx)，系统将自动加密密码并按岗位授权（每次最多50个）。','ADMIN only. Upload an Excel (.xlsx) file with Name, Account (email), Password (≥ 8 chars), and Role. Passwords are hashed and default role permissions are granted automatically (up to 50 accounts per batch).')}</p>
   <div className="actions">
    <button className="secondary small" disabled={busy||working} onClick={()=>downloadExcelTemplate()}>{t('Tải mẫu Excel (.xlsx)','下载Excel模板(.xlsx)','Download Excel template (.xlsx)')} ↓</button>
    <button className="secondary small" disabled={busy||working} onClick={()=>downloadCSV('OPPO_account_template.csv',[importHeaders,['Nguyễn Văn A','trainee@company.example','trainee','SC HCM','','2026-11-03']])}>{t('Tải mẫu CSV','下载CSV模板','Download CSV')} ↓</button>
