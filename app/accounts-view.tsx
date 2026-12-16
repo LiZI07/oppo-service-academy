@@ -5,6 +5,7 @@ import {PasswordSettings} from './password-settings';
 import {AccountProfile} from './session-panel';
 import {AdminRights} from './workflows';
 import {AccountImport} from './account-import';
+import { ALL_STORES, SUPERVISOR_DIRECTORY } from './lib/store-directory';
 export function AccountsCenter({data,lang,mutate,busy,readOnly}:any){
  const t=(v:string,c:string,e:string)=>[v,c,e][lang],admin=data.me.role==='admin';
  const [tab,setTab]=useState(admin?'people':'self');
