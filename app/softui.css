@@ -55,7 +55,7 @@
 
 .soft-reader-root .reader-shell {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr) 310px;
+  grid-template-columns: 225px minmax(0, 1fr) 290px;
   gap: 18px;
   align-items: start;
 }
