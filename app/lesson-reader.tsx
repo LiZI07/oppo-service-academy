@@ -244,7 +244,7 @@ export function LessonReader({
 
   <div className={`reader-shell${focusMode?' focus-mode':''}`}>
    {/* Left Sidebar: Course Files Progress + Course Outline */}
-   <aside className="card reader-sidebar" style={{padding:16}}>
+   <div className="card reader-sidebar" style={{padding:16,minWidth:0}}>
     {/* Per-file reading progress */}
     <div style={{marginBottom:16}}>
      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
@@ -298,14 +298,14 @@ export function LessonReader({
       </button>)}
      </div>:<p className="meta" style={{fontSize:12.5,margin:0}}>{lesson.dayLabel||'Bài đang học'}</p>}
     </div>
-   </aside>
+   </div>
 
    {/* Center Reading Canvas */}
-   <article className="card reader-canvas" style={{fontSize}}>
-    <header style={{marginBottom:14}}>
+   <div className="card reader-canvas" style={{fontSize,minWidth:0}}>
+    <div style={{marginBottom:14}}>
      <h2 style={{margin:'0 0 6px',fontSize:Math.round(fontSize*1.45),lineHeight:1.3}}>{lesson.title}</h2>
      {lesson.subtitle&&<p className="meta" style={{margin:0,fontSize:13}}>{lesson.subtitle}</p>}
-    </header>
+    </div>
 
     {/* Multi-file progress strip right above viewer when course has multiple files */}
     {attachments.length>1&&<div style={{padding:'12px 14px',borderRadius:10,border:'1px solid var(--line)',background:'var(--lr-subtle)',marginBottom:14}}>
@@ -407,10 +407,10 @@ export function LessonReader({
       {completed?t('✓ Đã hoàn thành bài học','✓ 已完成课程','✓ Lesson completed'):allFilesRead?t('✓ Đã đọc hết file — Hoàn thành bài học','✓ 已读完文件 — 完成课程','✓ All files read — Mark complete'):t('Đánh dấu đã học xong','标记已完成','Mark as completed')}
      </button>}
     </div>}
-   </article>
+   </div>
 
    {/* Right Panel: Learning Takeaways (Default) & Tasks Checklist */}
-   <aside className="card reader-aside" style={{padding:16,position:'sticky',top:16}}>
+   <div className="card reader-aside" style={{padding:16,position:'sticky',top:16,minWidth:0}}>
     <div className="reader-tabs" role="tablist">
      <button type="button" role="tab" aria-selected={rightTab==='notes'} className={`reader-tab tab-btn${rightTab==='notes'?' active':''}`} onClick={()=>setRightTab('notes')}>
       {t('Đã học được gì','学习收获','Takeaways')}
@@ -475,7 +475,7 @@ export function LessonReader({
       </div>
      </>:<p className="meta" style={{fontSize:13}}>{t('Chưa có danh sách nhiệm vụ cho bài này.','本课暂无任务项。','No tasks listed for this lesson.')}</p>}
     </div>}
-   </aside>
+   </div>
   </div>
  </div>;
 }
