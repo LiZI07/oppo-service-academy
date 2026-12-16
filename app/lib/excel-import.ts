@@ -56,6 +56,12 @@ const HEADER_ALIASES: Record<string, keyof ImportedAccountRow> = {
   'hire': 'hire',
   'trainer_email': 'trainer_email',
   'email trainer': 'trainer_email',
+  'trainer': 'trainer_email',
+  'ma trainer': 'trainer_email',
+  'tai khoan trainer': 'trainer_email',
+  'nguoi huong dan': 'trainer_email',
+  'huong dan': 'trainer_email',
+  'leader': 'trainer_email',
 };
 
 export function normalizeText(value: string): string {
@@ -220,8 +226,8 @@ export async function parseMembersExcel(buffer: ArrayBuffer): Promise<ImportedAc
     colMap.forEach((field, idx) => {
       rec[field] = String(r[idx] || '').trim();
     });
-if (!rec.name || !isValidAccountId(rec.email)) {
-  throw Error('IMPORT_INVALID_ROW_' + rowNum);
+    if (!rec.name || !rec.email || !isValidAccountId(rec.email)) {
+      throw Error('IMPORT_INVALID_ROW_' + rowNum);
     }
     if (Array.from(rec.password).length < 8 || rec.password.length > 128) {
       throw Error('IMPORT_PASSWORD_ROW_' + rowNum);
@@ -232,6 +238,7 @@ if (!rec.name || !isValidAccountId(rec.email)) {
     }
     rec.email = normalizeAccountId(rec.email);
     rec.role = normalizedRole;
+    rec.trainer_email = rec.trainer_email ? normalizeAccountId(rec.trainer_email) : '';
     return rec;
   });
 }
@@ -325,12 +332,12 @@ function makeZip(entries: Array<{ name: string; data: Uint8Array }>): Uint8Array
 
 export function buildExcelTemplateBytes(): Uint8Array {
   const rows = [
-    ['Tên', 'Tài khoản', 'Mật khẩu', 'Chức vụ', 'Cửa hàng'],
-    ['Nguyễn Văn A', '0901234567', 'Oppo@2026', 'Kĩ thuật viên mới', 'OPPO Experience & Service Store Cần Thơ'],
-    ['Trần Văn B', 'NV002', 'Oppo@2026', 'Leader', 'OPPO Experience & Service Store Cần Thơ'],
-    ['Lê Thị C', 'supervisor1@oppo.com', 'Oppo@2026', 'Supervisor', 'HCM-01'],
-    ['Phạm Văn D', 'vpc1@oppo.com', 'Oppo@2026', 'VPC', 'HQ'],
-    ['Hoàng Admin', 'admin2@oppo.com', 'Admin@2026', 'ADMIN', 'Admin'],
+    ['Tên', 'Tài khoản', 'Mật khẩu', 'Chức vụ', 'Cửa hàng', 'Trainer'],
+    ['Nguyễn Văn A', '0901234567', 'Oppo@2026', 'Kĩ thuật viên mới', 'OPPO Experience & Service Store Cần Thơ', 'D11798528'],
+    ['Trần Văn B', 'NV002', 'Oppo@2026', 'Leader', 'OPPO Experience & Service Store Cần Thơ', ''],
+    ['Lê Thị C', 'supervisor1@oppo.com', 'Oppo@2026', 'Supervisor', 'HCM', ''],
+    ['Phạm Văn D', 'vpc1@oppo.com', 'Oppo@2026', 'VPC', 'HQ', ''],
+    ['Hoàng Admin', 'admin2@oppo.com', 'Admin@2026', 'ADMIN', 'Admin', ''],
   ];
 
   const sheetBody = rows.map((r, ri) =>
