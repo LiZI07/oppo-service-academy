@@ -82,17 +82,25 @@ function Lesson({data,course,mutate,busy,onJournal,onSelect,lang,refresh}:any){
   attachments.push({id:'official',name:L('Học liệu chính thức','正式课件','Official learning material'),url:c.resource,kind});
  }
  for(const m of (data.materials||[])){
-  if(m.course===course.id||m.data?.course===course.id){
+  if((m.course===course.id||m.data?.course===course.id)&&!m.data?.archived){
    const url=m.url||('/api/files?id='+(m.fileId||m.id));
+   const downloadUrl=m.url||('/api/files?id='+(m.fileId||m.id)+'&download=1');
    const name=m.name||m.data?.name||'Tài liệu đính kèm';
-   const kind=/\.pdf$/i.test(name)?'pdf':/\.(png|jpe?g|webp|gif)$/i.test(name)?'image':/\.(mp4|webm)$/i.test(name)?'video':'file';
-   attachments.push({id:m.id,name,url,kind});
+   const mime=String(m.data?.type||'').toLowerCase();
+   const kind=(mime==='application/pdf'||/\.pdf$/i.test(name))?'pdf':(mime.startsWith('image/')||/\.(png|jpe?g|webp|gif)$/i.test(name))?'image':(mime.startsWith('video/')||/\.(mp4|webm)$/i.test(name))?'video':(mime.startsWith('audio/')||/\.(mp3|wav)$/i.test(name))?'audio':'file';
+   const sizeLabel=m.data?.size?(m.data.size>=1048576?(m.data.size/1048576).toFixed(2)+' MB':Math.max(1,Math.round(m.data.size/1024))+' KB'):undefined;
+   attachments.push({id:m.id,name,url,downloadUrl,kind,sizeLabel});
   }
  }
  const originalRef=c.source?.values?.length?[((c.source.sheet||'')+(c.source.range?' · '+c.source.range:'')).trim(),...c.source.values].filter(Boolean).join('\n'):'';
+ const canEditNote=data.me.role==='trainee'||data.me.id===data.target?.id;
  return <>
   <LessonReader
    lang={lang}
+   viewerId={data.target?.id||data.me.id}
+   learnerName={data.target?.role==='trainee'?data.target.name:data.me.name}
+   canEditNote={canEditNote}
+   noteUpdated={saved?.updated?dateText(saved.updated):''}
    lesson={{
     id:course.id,
     dayLabel:'DAY '+c.start+'–'+c.end,
@@ -112,7 +120,7 @@ function Lesson({data,course,mutate,busy,onJournal,onSelect,lang,refresh}:any){
    savingNote={busy}
    onSelectLesson={(id:string)=>onSelect?.(id)}
    onToggleComplete={data.me.role==='trainee'&&!done?()=>mutate('progress',{data:{course:course.id}}):undefined}
-   onSaveNote={(text:string)=>mutate('note',{revision:saved?.revision,data:{course:course.id,text},user:data.me.id})}
+   onSaveNote={canEditNote?(text:string)=>mutate('note',{revision:saved?.revision,data:{course:course.id,text},user:data.me.id}):undefined}
    onOpenJournal={onJournal}
   />
   {c.target>0&&<div style={{marginTop:14}}><Badge>{L('Mục tiêu số lượng','数量目标','Quantity target')}: {c.target} · {c.quantityMode==='daily'?L('mỗi ngày','每天','per day'):c.quantityMode==='models'?L('model khác nhau','不同机型','distinct models'):L('trong giai đoạn','本阶段','across the stage')}</Badge></div>}
